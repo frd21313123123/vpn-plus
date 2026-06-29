@@ -16,7 +16,6 @@ interface ProfileListProps {
   activeProfileId: string | null;
   onSelectProfile: (id: string) => void;
   onDeleteProfile: (id: string) => void;
-  getFlagEmoji: (name: string) => string;
   onSyncSubscription: () => void;
 }
 
@@ -25,7 +24,6 @@ export const ProfileList: React.FC<ProfileListProps> = ({
   activeProfileId,
   onSelectProfile,
   onDeleteProfile,
-  getFlagEmoji,
   onSyncSubscription,
 }) => {
   const [search, setSearch] = useState("");
@@ -49,6 +47,46 @@ export const ProfileList: React.FC<ProfileListProps> = ({
       return "AMNEZIAWG / UDP / OBFUSCATED / JSON";
     }
     return `${proto} / TUNNEL`;
+  };
+
+  const getCountryCode = (name: string): string | null => {
+    const n = name.toLowerCase();
+    if (n.includes("нидерланды") || n.includes("netherlands") || n.includes("nl")) return "nl";
+    if (n.includes("швеция") || n.includes("sweden") || n.includes("se")) return "se";
+    if (n.includes("германия") || n.includes("germany") || n.includes("de")) return "de";
+    if (n.includes("бельгия") || n.includes("belgium") || n.includes("be")) return "be";
+    if (n.includes("великобритания") || n.includes("uk") || n.includes("united kingdom") || n.includes("gb")) return "gb";
+    if (n.includes("латвия") || n.includes("latvia") || n.includes("lv")) return "lv";
+    if (n.includes("финляндия") || n.includes("finland") || n.includes("fi")) return "fi";
+    if (n.includes("швейцария") || n.includes("switzerland") || n.includes("ch")) return "ch";
+    if (n.includes("польша") || n.includes("poland") || n.includes("pl")) return "pl";
+    if (n.includes("эстония") || n.includes("estonia") || n.includes("ee")) return "ee";
+    if (n.includes("сша") || n.includes("usa") || n.includes("us")) return "us";
+    if (n.includes("франция") || n.includes("france") || n.includes("fr")) return "fr";
+    if (n.includes("испания") || n.includes("spain") || n.includes("es")) return "es";
+    if (n.includes("сингапур") || n.includes("singapore") || n.includes("sg")) return "sg";
+    if (n.includes("япония") || n.includes("japan") || n.includes("jp")) return "jp";
+    return null;
+  };
+
+  const renderFlag = (name: string) => {
+    const code = getCountryCode(name);
+    if (code) {
+      return (
+        <div className="flag-wrapper">
+          <img
+            src={`https://flagcdn.com/w40/${code}.png`}
+            alt={code}
+            className="flag-img"
+            onError={(e) => {
+              (e.target as HTMLElement).style.display = "none";
+            }}
+          />
+          <span className="flag-fallback">{code.toUpperCase()}</span>
+        </div>
+      );
+    }
+    return <div className="flag-wrapper empty">🌐</div>;
   };
 
   return (
@@ -84,7 +122,6 @@ export const ProfileList: React.FC<ProfileListProps> = ({
                 className="action-icon-btn"
                 onClick={onSyncSubscription}
                 title="Обновить подписку"
-                style={{ padding: "4px" }}
               >
                 <RotateCw size={14} />
               </button>
@@ -144,9 +181,7 @@ export const ProfileList: React.FC<ProfileListProps> = ({
                 className={`server-row ${isActive ? "active" : ""}`}
                 onClick={() => onSelectProfile(profile.id)}
               >
-                <span className="server-flag">
-                  {getFlagEmoji(profile.name)}
-                </span>
+                {renderFlag(profile.name)}
                 <div className="server-info">
                   <div className="server-name">{profile.name}</div>
                   <div className="server-protocol">{getCleanProtocolText(profile)}</div>
@@ -157,7 +192,6 @@ export const ProfileList: React.FC<ProfileListProps> = ({
                     className="action-icon-btn delete"
                     onClick={() => onDeleteProfile(profile.id)}
                     title="Удалить сервер"
-                    style={{ padding: "4px", color: "rgba(239, 68, 68, 0.4)" }}
                   >
                     <Trash2 size={14} />
                   </button>

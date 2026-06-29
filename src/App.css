@@ -1,14 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 
 :root {
-  --bg-sidebar: #0b0c10;
-  --bg-panel: #111218;
-  --bg-dash: #161720;
-  --bg-card: #1b1c25;
-  --bg-input: #1a1b24;
-  --border-color: rgba(255, 255, 255, 0.05);
+  --bg-sidebar: rgba(10, 11, 16, 0.7);
+  --bg-panel: rgba(17, 18, 25, 0.55);
+  --bg-dash: rgba(13, 14, 20, 0.4);
+  --bg-card: rgba(27, 28, 38, 0.45);
+  --bg-input: rgba(15, 16, 24, 0.5);
+  --border-glass: rgba(255, 255, 255, 0.06);
+  --border-glass-active: rgba(109, 112, 235, 0.35);
   --color-text: #ffffff;
-  --color-text-muted: #6e7087;
+  --color-text-muted: #8d90a7;
   
   --accent-purple: #6d70eb;
   --accent-purple-hover: #5b5df2;
@@ -29,7 +30,12 @@
 
 body {
   font-family: var(--font-main);
-  background-color: var(--bg-dash);
+  background-color: #0c0d12;
+  background-image: 
+    radial-gradient(at 10% 20%, rgba(109, 112, 235, 0.15) 0px, transparent 50%),
+    radial-gradient(at 90% 80%, rgba(0, 229, 255, 0.1) 0px, transparent 50%),
+    radial-gradient(at 50% 50%, rgba(17, 18, 25, 1) 0px, transparent 100%);
+  background-attachment: fixed;
   color: var(--color-text);
   overflow: hidden;
   height: 100vh;
@@ -49,7 +55,7 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
   border-radius: 2px;
 }
 
@@ -58,14 +64,16 @@ body {
   display: flex;
   height: 100vh;
   width: 100vw;
-  background-color: var(--bg-dash);
+  background: transparent;
 }
 
 /* 1. Thin Left Sidebar */
 .sidebar {
   width: 64px;
-  background-color: var(--bg-sidebar);
-  border-right: 1px solid var(--border-color);
+  background: var(--bg-sidebar);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right: 1px solid var(--border-glass);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -86,6 +94,7 @@ body {
   height: 24px;
   color: var(--color-text);
   cursor: pointer;
+  filter: drop-shadow(0 0 4px rgba(255,255,255,0.1));
 }
 
 .nav-links {
@@ -111,10 +120,12 @@ body {
 
 .nav-button:hover {
   color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.02);
 }
 
 .nav-button.active {
   color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
 .nav-button.active::before {
@@ -126,7 +137,7 @@ body {
   width: 3px;
   background-color: var(--accent-purple);
   border-radius: 0 4px 4px 0;
-  box-shadow: 0 0 8px var(--accent-purple);
+  box-shadow: 0 0 10px var(--accent-purple);
 }
 
 .nav-icon {
@@ -137,8 +148,10 @@ body {
 /* 2. Middle Panel (Servers list, Settings, Logs) */
 .middle-panel {
   width: 420px;
-  background-color: var(--bg-panel);
-  border-right: 1px solid var(--border-color);
+  background: var(--bg-panel);
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+  border-right: 1px solid var(--border-glass);
   display: flex;
   flex-direction: column;
   padding: 24px 20px;
@@ -155,6 +168,7 @@ body {
   font-weight: 700;
   letter-spacing: -0.5px;
   color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.3);
 }
 
 /* Search Box */
@@ -173,14 +187,19 @@ body {
 
 .search-field {
   width: 100%;
-  background-color: var(--bg-input);
-  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  border: 1px solid var(--border-glass);
   border-radius: 8px;
   padding: 10px 36px 10px 12px;
   color: #ffffff;
   font-family: var(--font-main);
   font-size: 13px;
   outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.search-field:focus {
+  border-color: var(--border-glass-active);
 }
 
 .search-icon {
@@ -193,13 +212,45 @@ body {
   color: var(--color-text-muted);
 }
 
+/* Action Icon Buttons override (fixes Windows Webview2 white boxes) */
+.action-icon-btn {
+  background: transparent !important;
+  border: none !important;
+  color: var(--color-text-muted) !important;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+.action-icon-btn:hover {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.action-icon-btn.delete {
+  color: rgba(239, 68, 68, 0.5) !important;
+}
+
+.action-icon-btn.delete:hover {
+  color: #ff5252 !important;
+  background-color: rgba(255, 82, 82, 0.12) !important;
+}
+
 /* Subscription Card (Quattro VPN) */
 .sub-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  backdrop-filter: blur(5px);
+  border: 1px solid var(--border-glass);
   border-radius: 12px;
   padding: 16px;
   margin-bottom: 20px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
 }
 
 .sub-header {
@@ -258,7 +309,7 @@ body {
   gap: 6px;
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--border-color);
+  border-top: 1px solid var(--border-glass);
 }
 
 .sub-detail-item {
@@ -272,7 +323,7 @@ body {
   flex-grow: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   overflow-y: auto;
 }
 
@@ -280,25 +331,55 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
-  background-color: transparent;
+  padding: 10px 12px;
+  background: transparent;
   border-radius: 8px;
+  border: 1px solid transparent;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
 .server-row:hover {
-  background-color: rgba(255, 255, 255, 0.03);
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.02);
 }
 
 .server-row.active {
-  background-color: rgba(255, 255, 255, 0.05);
+  background: rgba(109, 112, 235, 0.08);
+  border-color: rgba(109, 112, 235, 0.2);
 }
 
-.server-flag {
-  font-size: 20px;
-  line-height: 1;
+/* Stylized Flag wrapper (fixes Windows fallback codes) */
+.flag-wrapper {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-glass);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   margin-right: 12px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.flag-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.flag-fallback {
+  font-size: 9px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--color-text-muted);
+}
+
+.flag-wrapper.empty {
+  font-size: 16px;
 }
 
 .server-info {
@@ -328,7 +409,9 @@ body {
 /* 3. Persistent Right Panel (Dashboard) */
 .right-panel {
   flex-grow: 1;
-  background-color: var(--bg-dash);
+  background: var(--bg-dash);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -354,13 +437,13 @@ body {
   right: 0;
   bottom: 0;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.02);
   pointer-events: none;
 }
 
 .dial-outer-ring.connected {
   border-color: var(--accent-purple);
-  box-shadow: 0 0 30px rgba(109, 112, 235, 0.2);
+  box-shadow: 0 0 40px rgba(109, 112, 235, 0.25);
   animation: pulse-glow 2.5s infinite;
 }
 
@@ -374,24 +457,26 @@ body {
   width: 210px;
   height: 210px;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, #1e1f29 0%, #101117 100%);
-  border: 4px solid var(--border-color);
+  background: radial-gradient(circle at 30% 30%, rgba(40, 42, 58, 0.5) 0%, rgba(16, 17, 23, 0.8) 100%);
+  border: 1px solid var(--border-glass);
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: inset 0 4px 10px rgba(255, 255, 255, 0.02), 0 10px 30px rgba(0, 0, 0, 0.5);
-  transition: all 0.3s ease;
+  box-shadow: inset 0 4px 12px rgba(255, 255, 255, 0.05), 0 15px 35px rgba(0, 0, 0, 0.35);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .dial-inner:hover {
-  transform: scale(1.02);
   border-color: var(--accent-purple);
+  box-shadow: inset 0 4px 12px rgba(255, 255, 255, 0.08), 0 15px 35px rgba(109, 112, 235, 0.15);
 }
 
 .dial-inner.connected {
-  border-color: var(--accent-purple);
+  border-color: rgba(109, 112, 235, 0.6);
 }
 
 .dial-power-icon {
@@ -417,6 +502,7 @@ body {
 
 .dial-inner.connected .dial-status-text {
   color: #ffffff;
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
 }
 
 .dial-timer {
@@ -428,6 +514,7 @@ body {
 
 .dial-inner.connected .dial-timer {
   color: var(--accent-purple);
+  text-shadow: 0 0 8px rgba(109, 112, 235, 0.4);
 }
 
 /* Dashboard Bottom info */
@@ -440,9 +527,15 @@ body {
   max-width: 280px;
 }
 
-.active-flag {
-  font-size: 48px;
-  line-height: 1;
+/* Big flag wrapper in dashboard */
+.dash-flag-wrapper {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-glass);
+  box-shadow: 0 4px 15px rgba(0,0,0,0.3);
 }
 
 .active-server-details {
@@ -464,9 +557,9 @@ body {
 /* Ping Button */
 .ping-btn {
   width: 100%;
-  background-color: var(--accent-purple);
+  background: rgba(109, 112, 235, 0.25);
   color: #ffffff;
-  border: none;
+  border: 1px solid rgba(109, 112, 235, 0.4);
   border-radius: 8px;
   padding: 12px;
   font-family: var(--font-main);
@@ -478,10 +571,13 @@ body {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  backdrop-filter: blur(5px);
 }
 
 .ping-btn:hover {
-  background-color: var(--accent-purple-hover);
+  background: rgba(109, 112, 235, 0.35);
+  border-color: rgba(109, 112, 235, 0.6);
+  box-shadow: 0 0 15px rgba(109, 112, 235, 0.25);
 }
 
 .ping-btn:disabled {
@@ -492,11 +588,12 @@ body {
 /* Proxy / TUN Selector Pills */
 .mode-selector {
   display: flex;
-  background-color: var(--bg-sidebar);
-  border: 1px solid var(--border-color);
+  background: rgba(10, 11, 16, 0.4);
+  border: 1px solid var(--border-glass);
   border-radius: 16px;
   padding: 3px;
   width: fit-content;
+  backdrop-filter: blur(5px);
 }
 
 .mode-pill {
@@ -513,8 +610,9 @@ body {
 }
 
 .mode-pill.active {
-  background-color: var(--accent-purple);
+  background: var(--accent-purple);
   color: #ffffff;
+  box-shadow: 0 0 10px rgba(109, 112, 235, 0.4);
 }
 
 /* Forms & Cards inside Middle Panel */
@@ -536,8 +634,8 @@ body {
 .textarea-field {
   width: 100%;
   min-height: 140px;
-  background-color: var(--bg-input);
-  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  border: 1px solid var(--border-glass);
   border-radius: 8px;
   padding: 12px;
   color: #ffffff;
@@ -545,24 +643,34 @@ body {
   font-size: 12px;
   resize: vertical;
   outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.textarea-field:focus {
+  border-color: var(--border-glass-active);
 }
 
 .text-field {
   width: 100%;
-  background-color: var(--bg-input);
-  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  border: 1px solid var(--border-glass);
   border-radius: 8px;
   padding: 10px 12px;
   color: #ffffff;
   font-family: var(--font-main);
   font-size: 13px;
   outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.text-field:focus {
+  border-color: var(--border-glass-active);
 }
 
 .select-field {
   width: 100%;
-  background-color: var(--bg-input);
-  border: 1px solid var(--border-color);
+  background: var(--bg-input);
+  border: 1px solid var(--border-glass);
   border-radius: 8px;
   padding: 10px 12px;
   color: #ffffff;
@@ -570,6 +678,11 @@ body {
   font-size: 13px;
   outline: none;
   cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.select-field:focus {
+  border-color: var(--border-glass-active);
 }
 
 .form-row {
@@ -598,22 +711,24 @@ body {
 }
 
 .btn-primary {
-  background-color: var(--accent-purple);
+  background: var(--accent-purple);
   color: #ffffff;
+  box-shadow: 0 4px 15px rgba(109, 112, 235, 0.35);
 }
 
 .btn-primary:hover {
-  background-color: var(--accent-purple-hover);
+  background: var(--accent-purple-hover);
+  box-shadow: 0 4px 20px rgba(109, 112, 235, 0.45);
 }
 
 .btn-secondary {
-  background-color: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
   color: #ffffff;
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border-glass);
 }
 
 .btn-secondary:hover {
-  background-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* Console logs style */
@@ -625,8 +740,8 @@ body {
 
 .console-body {
   flex-grow: 1;
-  background-color: #08090d;
-  border: 1px solid var(--border-color);
+  background: rgba(8, 9, 13, 0.7);
+  border: 1px solid var(--border-glass);
   border-radius: 8px;
   padding: 14px;
   font-family: var(--font-mono);
@@ -652,7 +767,7 @@ body {
 
 .setting-item {
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-glass);
 }
 
 .setting-label {

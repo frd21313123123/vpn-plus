@@ -286,25 +286,6 @@ function App() {
       });
   };
 
-  const getFlagEmoji = (name: string) => {
-    const n = name.toLowerCase();
-    if (n.includes("нидерланды") || n.includes("netherlands") || n.includes("nl")) return "🇳🇱";
-    if (n.includes("швеция") || n.includes("sweden") || n.includes("se")) return "🇸🇪";
-    if (n.includes("германия") || n.includes("germany") || n.includes("de")) return "🇩🇪";
-    if (n.includes("бельгия") || n.includes("belgium") || n.includes("be")) return "🇧🇪";
-    if (n.includes("великобритания") || n.includes("uk") || n.includes("united kingdom") || n.includes("gb")) return "🇬🇧";
-    if (n.includes("латвия") || n.includes("latvia") || n.includes("lv")) return "🇱🇻";
-    if (n.includes("финляндия") || n.includes("finland") || n.includes("fi")) return "🇫🇮";
-    if (n.includes("швейцария") || n.includes("switzerland") || n.includes("ch")) return "🇨🇭";
-    if (n.includes("польша") || n.includes("poland") || n.includes("pl")) return "🇵🇱";
-    if (n.includes("эстония") || n.includes("estonia") || n.includes("ee")) return "🇪🇪";
-    if (n.includes("сша") || n.includes("usa") || n.includes("us")) return "🇺🇸";
-    if (n.includes("франция") || n.includes("france") || n.includes("fr")) return "🇫🇷";
-    if (n.includes("сингапур") || n.includes("singapore") || n.includes("sg")) return "🇸🇬";
-    if (n.includes("япония") || n.includes("japan") || n.includes("jp")) return "🇯🇵";
-    return "🌐";
-  };
-
   const activeProfile = config.profiles.find((p) => p.id === config.active_profile_id) || null;
 
   return (
@@ -396,7 +377,6 @@ function App() {
             activeProfileId={config.active_profile_id}
             onSelectProfile={handleSelectProfile}
             onDeleteProfile={handleDeleteProfile}
-            getFlagEmoji={getFlagEmoji}
             onSyncSubscription={handleSyncSubscription}
           />
         )}
@@ -438,7 +418,6 @@ function App() {
         onPingActive={() => activeProfile && pingActiveServer(activeProfile.server, activeProfile.port)}
         currentMode={config.mode}
         onSetMode={handleSetMode}
-        getFlagEmoji={getFlagEmoji}
       />
     </div>
   );
