@@ -156,7 +156,7 @@ function App() {
 
   const handleSaveAppConfig = async (mode: string, dnsServer: string) => {
     try {
-      await invoke("save_app_config", { mode, dns_server: dnsServer });
+      await invoke("save_app_config", { mode, dnsServer });
       refreshConfig();
     } catch (e: any) {
       addLog(`Не удалось сохранить конфигурацию: ${e}`, "error");
@@ -245,7 +245,7 @@ function App() {
         return;
       }
       addLog(`Подключение к серверу...`, "system");
-      invoke("start_vpn", { profile_id: config.active_profile_id })
+      invoke("start_vpn", { profileId: config.active_profile_id })
         .then(() => addLog("Инициировано подключение VPN.", "system"))
         .catch((e) => {
           addLog(`Не удалось запустить VPN: ${e}`, "error");
@@ -263,7 +263,7 @@ function App() {
   };
 
   const handleSetMode = (newMode: string) => {
-    invoke("save_app_config", { mode: newMode, dns_server: config.dns_server })
+    invoke("save_app_config", { mode: newMode, dnsServer: config.dns_server })
       .then(() => {
         refreshConfig();
         addLog(`Режим маршрутизации изменен на: ${newMode.toUpperCase()}`, "system");

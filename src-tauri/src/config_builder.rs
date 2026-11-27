@@ -4,6 +4,23 @@ use crate::profile_manager::{Profile, ProtocolConfig};
 pub fn build_singbox_config(profile: &Profile, mode: &str, dns_server: &str) -> Result<String, String> {
     // 1. Build Outbound Proxy Configuration
     let proxy_outbound = match &profile.config {
+        ProtocolConfig::Http { username, password } | ProtocolConfig::Socks5 { username, password } => {
+            let mut outbound = json!({
+                "type": "http",
+                "tag": "proxy",
+                "server": profile.server,
+                "server_port": profile.port
+            });
+            if matches!(&profile.config, ProtocolConfig::Socks5 { .. }) {
+                outbound["type"] = json!("socks");
+                outbound["version"] = json!("5");
+            }
+            if !username.is_empty() {
+                outbound["username"] = json!(username);
+                outbound["password"] = json!(password);
+            }
+            outbound
+        }
         ProtocolConfig::Vless { uuid, flow, sni, reality_public_key, reality_short_id } => {
             let mut tls = json!({
                 "enabled": true,
@@ -147,6 +164,16 @@ pub fn build_singbox_config(profile: &Profile, mode: &str, dns_server: &str) -> 
         }));
     }
 
+    // HTTP CONNECT carries TCP. Use DNS over TCP for plain resolver addresses.
+    let remote_dns = if matches!(&profile.config, ProtocolConfig::Http { .. }) {
+        match dns_server.parse::<std::net::IpAddr>() {
+            Ok(ip) => format!("tcp://{}", std::net::SocketAddr::new(ip, 53)),
+            Err(_) => dns_server.to_owned(),
+        }
+    } else {
+        dns_server.to_owned()
+    };
+
     // 3. Build Full config
     let config = json!({
         "log": {
@@ -157,7 +184,7 @@ pub fn build_singbox_config(profile: &Profile, mode: &str, dns_server: &str) -> 
             "servers": [
                 {
                     "tag": "dns-remote",
-                    "address": dns_server,
+                    "address": remote_dns,
                     "detour": "proxy"
                 },
                 {

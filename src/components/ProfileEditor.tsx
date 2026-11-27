@@ -22,7 +22,10 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
   const [name, setName] = useState("");
   const [server, setServer] = useState("");
   const [port, setPort] = useState(443);
-  const [protocol, setProtocol] = useState<"vless" | "hysteria2" | "amneziawg">("vless");
+  const [protocol, setProtocol] = useState<"vless" | "hysteria2" | "amneziawg" | "http" | "socks5">("vless");
+
+  const [proxyUsername, setProxyUsername] = useState("");
+  const [proxyPassword, setProxyPassword] = useState("");
 
   // Protocol-specific state
   // VLESS
@@ -78,7 +81,9 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
 
     let config: any = { protocol };
 
-    if (protocol === "vless") {
+    if (protocol === "http" || protocol === "socks5") {
+      config = { protocol, username: proxyUsername, password: proxyPassword };
+    } else if (protocol === "vless") {
       config = {
         ...config,
         uuid,
@@ -212,9 +217,13 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
                   const val = e.target.value as any;
                   setProtocol(val);
                   if (val === "amneziawg") setPort(51820);
+                  else if (val === "http") setPort(8080);
+                  else if (val === "socks5") setPort(1080);
                   else setPort(443);
                 }}
               >
+                <option value="http">HTTP CONNECT</option>
+                <option value="socks5">SOCKS5</option>
                 <option value="vless">VLESS</option>
                 <option value="hysteria2">Hysteria 2</option>
                 <option value="amneziawg">AmneziaWG</option>
@@ -225,6 +234,8 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
               <input
                 type="number"
                 className="text-field"
+                min={1}
+                max={65535}
                 value={port}
                 onChange={(e) => setPort(Number(e.target.value))}
                 required
@@ -243,6 +254,21 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
               required
             />
           </div>
+
+          {(protocol === "http" || protocol === "socks5") && (
+            <div className="form-row">
+              <label className="form-label">
+                Логин (необязательно)
+                <input className="text-field" value={proxyUsername} required={proxyPassword.length > 0}
+                  onChange={(e) => setProxyUsername(e.target.value)} />
+              </label>
+              <label className="form-label">
+                Пароль
+                <input type="password" className="text-field" value={proxyPassword}
+                  onChange={(e) => setProxyPassword(e.target.value)} />
+              </label>
+            </div>
+          )}
 
           {protocol === "vless" && (
             <>

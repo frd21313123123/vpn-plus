@@ -6,6 +6,8 @@ use crate::sys_utils::get_app_dir;
 #[derive(Debug, Serialize, Deserialize, Clone)]
 #[serde(tag = "protocol", rename_all = "lowercase")]
 pub enum ProtocolConfig {
+    Http { username: String, password: String },
+    Socks5 { username: String, password: String },
     Vless {
         uuid: String,
         flow: Option<String>, // e.g. "xtls-rprx-vision"
