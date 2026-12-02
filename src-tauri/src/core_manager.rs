@@ -41,6 +41,10 @@ impl VpnCoreManager {
         }
     }
 
+    pub fn is_running(&self) -> bool {
+        self.child.is_some()
+    }
+
     pub fn get_status(&self) -> VpnStatus {
         self.status.clone()
     }

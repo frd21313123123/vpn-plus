@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Plus, Globe, Settings as SettingsIcon, Terminal, LogOut, Info, ArrowLeft } from "lucide-react";
 import "./App.css";
+import { useAppUpdate } from "./useAppUpdate";
 
 import { Dashboard } from "./components/Dashboard";
 import { ProfileList } from "./components/ProfileList";
@@ -43,6 +44,7 @@ interface LogLine {
 }
 
 function App() {
+  const appUpdate = useAppUpdate();
   const [activeView, setActiveView] = useState<"servers" | "add" | "settings" | "logs">("servers");
   const [isAdmin, setIsAdmin] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -110,6 +112,8 @@ function App() {
         refreshConfig();
       })
       .catch((e) => {
+        setDownloading(false);
+        refreshConfig();
         setDownloadStatus(`Ошибка загрузки компонентов ядра: ${e}`);
         addLog(`Верификация зависимостей провалилась: ${e}`, "error");
       });
@@ -281,6 +285,7 @@ function App() {
         addLog("Компоненты ядра переустановлены успешно.", "system");
       })
       .catch((e) => {
+        setDownloading(false);
         setDownloadStatus(`Ошибка скачивания: ${e}`);
         addLog(`Не удалось обновить ядро: ${e}`, "error");
       });
@@ -306,6 +311,12 @@ function App() {
             </span>
           </div>
         </div>
+      )}
+
+      {activeView !== "settings" && (appUpdate.phase === "downloading" || appUpdate.phase === "installing" || appUpdate.phase === "deferred") && (
+        <button className="app-update-notice" onClick={() => setActiveView("settings")} title="Открыть настройки обновления">
+          <span role="status">{appUpdate.message}</span>
+        </button>
       )}
 
       {/* 1. Thin Left Sidebar */}
@@ -360,7 +371,7 @@ function App() {
           )}
           <button
             className="nav-button"
-            onClick={() => alert("VPN Plus v0.1.0\nРазработано с использованием Tauri и Rust.")}
+            onClick={() => alert(`VPN Plus ${appUpdate.version}\nРазработано с использованием Tauri и Rust.`)}
             title="О программе"
             style={{ height: "auto" }}
           >
@@ -395,6 +406,8 @@ function App() {
 
         {activeView === "settings" && (
           <Settings
+            appUpdate={appUpdate}
+            vpnActive={vpnStatus.status !== "disconnected"}
             currentMode={config.mode}
             currentDns={config.dns_server}
             isAdmin={isAdmin}

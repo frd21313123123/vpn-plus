@@ -1,6 +1,6 @@
 [package]
 name = "tauri-app"
-version = "0.1.0"
+version = "0.2.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -28,6 +28,9 @@ zip = "0.6"
 futures-util = "0.3"
 is_elevated = "0.1"
 base64 = "0.22"
+semver = "1"
+sha2 = "0.10"
+tempfile = "3"
+pelite = { version = "0.10", default-features = false, features = ["std"] }
 url = "2"
 uuid = { version = "1", features = ["v4"] }
-
