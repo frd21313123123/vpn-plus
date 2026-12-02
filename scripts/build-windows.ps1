@@ -11,6 +11,7 @@ $scratchDir = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString()
 $resources = (New-Item -ItemType Directory -Force 'src-tauri/resources').FullName
 New-Item -ItemType Directory $scratchDir | Out-Null
 try {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
     $archives = @(
         @{ Url = 'https://github.com/SagerNet/sing-box/releases/download/v1.9.3/sing-box-1.9.3-windows-amd64.zip'
            File = 'sing-box-1.9.3-windows-amd64/sing-box.exe'; Name = 'sing-box.exe' }
@@ -22,7 +23,7 @@ try {
         if (Test-Path -LiteralPath $dest -PathType Leaf) { continue }
         $zip = Join-Path $scratchDir ($asset.Name + '.zip')
         Invoke-WebRequest -UseBasicParsing -Uri $asset.Url -OutFile $zip
-        Expand-Archive -LiteralPath $zip -DestinationPath $scratchDir -Force
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $scratchDir)
         Copy-Item -LiteralPath (Join-Path $scratchDir $asset.File) -Destination $dest
     }
 
