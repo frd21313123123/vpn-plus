@@ -716,6 +716,11 @@ body {
   box-shadow: 0 4px 15px rgba(109, 112, 235, 0.35);
 }
 
+.btn:disabled, .action-icon-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .btn-primary:hover {
   background: var(--accent-purple-hover);
   box-shadow: 0 4px 20px rgba(109, 112, 235, 0.45);

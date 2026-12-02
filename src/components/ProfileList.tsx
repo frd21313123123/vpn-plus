@@ -16,7 +16,8 @@ interface ProfileListProps {
   activeProfileId: string | null;
   onSelectProfile: (id: string) => void;
   onDeleteProfile: (id: string) => void;
-  onSyncSubscription: () => void;
+  onSyncSubscription?: () => void;
+  importing: boolean;
 }
 
 export const ProfileList: React.FC<ProfileListProps> = ({
@@ -25,6 +26,7 @@ export const ProfileList: React.FC<ProfileListProps> = ({
   onSelectProfile,
   onDeleteProfile,
   onSyncSubscription,
+  importing,
 }) => {
   const [search, setSearch] = useState("");
 
@@ -91,8 +93,14 @@ export const ProfileList: React.FC<ProfileListProps> = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      <div className="view-header">
+      <div className="view-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2 className="view-title">Серверы</h2>
+        {onSyncSubscription && (
+          <button className="action-icon-btn" onClick={onSyncSubscription} disabled={importing}
+            title="Обновить подписку" aria-label="Обновить подписку">
+            <RotateCw size={14} />
+          </button>
+        )}
       </div>
 
       {/* Search Input */}
@@ -117,15 +125,6 @@ export const ProfileList: React.FC<ProfileListProps> = ({
               <Flame size={16} style={{ color: "var(--color-warning)", fill: "var(--color-warning)" }} />
               Quattro VPN
             </span>
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                className="action-icon-btn"
-                onClick={onSyncSubscription}
-                title="Обновить подписку"
-              >
-                <RotateCw size={14} />
-              </button>
-            </div>
           </div>
           <div className="sub-sync-time">
             29.06.2026 16:10 | Автообновление - 1ч.

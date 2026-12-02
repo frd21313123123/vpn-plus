@@ -28,4 +28,6 @@ zip = "0.6"
 futures-util = "0.3"
 is_elevated = "0.1"
 base64 = "0.22"
+url = "2"
+uuid = { version = "1", features = ["v4"] }
 

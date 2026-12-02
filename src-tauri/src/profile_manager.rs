@@ -46,6 +46,33 @@ pub struct Profile {
     pub config: ProtocolConfig,
 }
 
+impl Profile {
+    fn same_subscription_endpoint(&self, other: &Self) -> bool {
+        if self.server != other.server || self.port != other.port {
+            return false;
+        }
+        match (&self.config, &other.config) {
+            (
+                ProtocolConfig::Http { username, .. },
+                ProtocolConfig::Http {
+                    username: other_user,
+                    ..
+                },
+            )
+            | (
+                ProtocolConfig::Socks5 { username, .. },
+                ProtocolConfig::Socks5 {
+                    username: other_user,
+                    ..
+                },
+            ) => username == other_user,
+            (config, other_config) => {
+                std::mem::discriminant(config) == std::mem::discriminant(other_config)
+            }
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct AppConfig {
     pub mode: String, // "system_proxy" or "tun"
@@ -62,6 +89,38 @@ impl Default for AppConfig {
             profiles: Vec::new(),
             active_profile_id: None,
         }
+    }
+}
+
+impl AppConfig {
+    pub fn merge_subscription(&mut self, imported: Vec<Profile>) -> Vec<Profile> {
+        let mut updated = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for mut profile in imported {
+            let index = match self
+                .profiles
+                .iter()
+                .position(|saved| saved.same_subscription_endpoint(&profile))
+            {
+                Some(index) => {
+                    // The active selection refers to the saved ID, including after password rotation.
+                    profile.id.clone_from(&self.profiles[index].id);
+                    self.profiles[index] = profile;
+                    index
+                }
+                None => {
+                    self.profiles.push(profile);
+                    self.profiles.len() - 1
+                }
+            };
+            if seen.insert(index) {
+                updated.push(index);
+            }
+        }
+        updated
+            .into_iter()
+            .map(|i| self.profiles[i].clone())
+            .collect()
     }
 }
 
@@ -93,6 +152,11 @@ pub fn save_config(config: &AppConfig) -> Result<(), String> {
 // Helpers for parsing connections
 pub fn parse_profile_string(input: &str) -> Result<Profile, String> {
     let input = input.trim();
+    if let Some((scheme, rest)) = input.split_once("://") {
+        if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("socks5") {
+            return parse_proxy_link(scheme, rest);
+        }
+    }
     if input.starts_with("vless://") {
         parse_vless_link(input)
     } else if input.starts_with("hysteria2://") || input.starts_with("hy2://") {
@@ -100,8 +164,71 @@ pub fn parse_profile_string(input: &str) -> Result<Profile, String> {
     } else if input.contains("[Interface]") && input.contains("[Peer]") {
         parse_amneziawg_ini(input)
     } else {
-        Err("Unsupported profile format. Provide a VLESS link, Hysteria 2 link, or AmneziaWG configuration file.".to_string())
+        Err("Поддерживаются ссылки http://, socks5://, vless://, hy2://, hysteria2:// и конфигурации AmneziaWG. Для URL подписки выберите «Подписка».".into())
     }
+}
+
+fn parse_proxy_link(scheme: &str, rest: &str) -> Result<Profile, String> {
+    let is_http = scheme.eq_ignore_ascii_case("http");
+    let (address, label) = rest.split_once('#').unwrap_or((rest, ""));
+    let authority = address.strip_suffix('/').unwrap_or(address);
+    if rest.chars().any(char::is_control)
+        || authority.chars().any(char::is_whitespace)
+        || authority.contains(['/', '?', '\\'])
+    {
+        return Err(
+            "Ожидается адрес прокси без пути и параметров. Для URL подписки выберите «Подписка»."
+                .into(),
+        );
+    }
+
+    let (username, password, endpoint) = match authority.rsplit_once('@') {
+        Some((auth, endpoint)) => {
+            let (user, pass) = auth.split_once(':').unwrap_or((auth, ""));
+            if user.is_empty() || auth.contains('@') {
+                return Err("Проверьте имя пользователя и кодирование символа @ (%40).".into());
+            }
+            (percent_decode(user)?, percent_decode(pass)?, endpoint)
+        }
+        None => (String::new(), String::new(), authority),
+    };
+
+    // Colons inside a bracketed IPv6 literal are part of the address.
+    let (host, port) = match endpoint.rsplit_once(':') {
+        Some((host, digits)) if !endpoint.ends_with(']') => {
+            let port = digits
+                .parse::<u16>()
+                .ok()
+                .filter(|&p| p != 0 && digits.bytes().all(|b| b.is_ascii_digit()))
+                .ok_or("Порт прокси должен быть числом от 1 до 65535.")?;
+            (host, port)
+        }
+        _ => (endpoint, if is_http { 80 } else { 1080 }),
+    };
+    let host =
+        url::Host::parse(host).map_err(|_| "Укажите домен, IPv4 или IPv6 в квадратных скобках.")?;
+    let name = if label.is_empty() {
+        let protocol = if is_http { "HTTP CONNECT" } else { "SOCKS5" };
+        format!("{protocol} {host}:{port}")
+    } else {
+        percent_decode(label)?
+    };
+    let server = match host {
+        url::Host::Ipv6(ip) => ip.to_string(),
+        host => host.to_string(),
+    };
+    let config = if is_http {
+        ProtocolConfig::Http { username, password }
+    } else {
+        ProtocolConfig::Socks5 { username, password }
+    };
+    Ok(Profile {
+        id: generate_uuid(),
+        name,
+        server,
+        port,
+        config,
+    })
 }
 
 fn parse_vless_link(link: &str) -> Result<Profile, String> {
@@ -346,6 +473,9 @@ fn percent_decode(s: &str) -> Result<String, String> {
         if c == '%' {
             let h1 = chars.next().ok_or("Invalid percent encoding")?;
             let h2 = chars.next().ok_or("Invalid percent encoding")?;
+            if !h1.is_ascii_hexdigit() || !h2.is_ascii_hexdigit() {
+                return Err("Invalid hex in percent encoding".into());
+            }
             let hex = format!("{}{}", h1, h2);
             let b = u8::from_str_radix(&hex, 16).map_err(|_| "Invalid hex in percent encoding")?;
             bytes.push(b);
@@ -357,77 +487,86 @@ fn percent_decode(s: &str) -> Result<String, String> {
 }
 
 fn generate_uuid() -> String {
-    // Generate a simple unique ID for profiles
-    let time = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    format!("{:x}", time)
+    uuid::Uuid::new_v4().to_string()
 }
 
 pub async fn fetch_and_parse_subscription(url: &str) -> Result<Vec<Profile>, String> {
     let client = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+        .timeout(std::time::Duration::from_secs(30))
         .build()
-        .map_err(|e| format!("Failed to build HTTP client: {}", e))?;
+        .map_err(|_| "Не удалось создать клиент подписки.")?;
+    fetch_subscription(&client, url).await
+}
 
-    let response = client.get(url)
+async fn fetch_subscription(client: &reqwest::Client, input: &str) -> Result<Vec<Profile>, String> {
+    let input = input.trim();
+    let invalid_url = "Введите HTTP(S)-ссылку на подписку.";
+    let (scheme, rest) = input.split_once("://").ok_or(invalid_url)?;
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || rest.starts_with('/')
+        || input.contains('\\')
+        || input.chars().any(char::is_whitespace)
+    {
+        return Err(invalid_url.into());
+    }
+    let url = url::Url::parse(input).map_err(|_| invalid_url)?;
+    let response = client
+        .get(url)
         .send()
         .await
-        .map_err(|e| format!("Network error: {}", e))?;
+        .map_err(|_| "Не удалось подключиться к серверу подписки.")?;
 
     if !response.status().is_success() {
-        return Err(format!("Server returned error status: {}", response.status()));
+        return Err(format!(
+            "Сервер подписки вернул HTTP {}.",
+            response.status().as_u16()
+        ));
     }
 
-    let raw_text = response.text()
+    let raw_text = response
+        .text()
         .await
-        .map_err(|e| format!("Failed to read response body: {}", e))?;
+        .map_err(|_| "Не удалось прочитать ответ сервера подписки.")?;
+    parse_subscription_body(&raw_text)
+}
 
-    let parsed_text = decode_subscription_body(&raw_text)?;
-
+fn parse_subscription_body(body: &str) -> Result<Vec<Profile>, String> {
+    let decoded = decode_subscription_body(body);
+    let text = decoded.as_deref().unwrap_or(body).trim();
+    let lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with(['#', ';']));
     let mut profiles = Vec::new();
-    for line in parsed_text.lines() {
-        let line = line.trim();
-        if line.is_empty() {
-            continue;
-        }
-
-        match parse_profile_string(line) {
-            Ok(p) => profiles.push(p),
-            Err(e) => {
-                println!("Skipped invalid subscription line: {} (Error: {})", line, e);
-            }
+    if matches!(lines.clone().next(), Some("[Interface]" | "[Peer]")) {
+        if let Ok(profile) = parse_amneziawg_ini(text) {
+            profiles.push(profile);
         }
     }
-
+    // Entries can include passwords, tokens or private keys, even when malformed.
+    profiles.extend(lines.filter_map(|line| parse_profile_string(line).ok()));
     if profiles.is_empty() {
-        return Err("No valid configurations found in subscription.".to_string());
+        return Err("В подписке нет поддерживаемых профилей.".into());
     }
 
     Ok(profiles)
 }
 
-fn decode_subscription_body(body: &str) -> Result<String, String> {
-    let body_trimmed = body.trim();
-
-    if !body_trimmed.starts_with("vless://") 
-       && !body_trimmed.starts_with("hysteria2://") 
-       && !body_trimmed.starts_with("hy2://") 
-       && !body_trimmed.contains("[Interface]") 
-    {
-        use base64::{Engine as _, engine::general_purpose::STANDARD};
-        
-        let cleaned: String = body_trimmed.chars()
-            .filter(|c| !c.is_whitespace())
-            .collect();
-
-        if let Ok(decoded_bytes) = STANDARD.decode(&cleaned) {
-            if let Ok(decoded_str) = String::from_utf8(decoded_bytes) {
-                return Ok(decoded_str);
-            }
-        }
+fn decode_subscription_body(body: &str) -> Option<String> {
+    use base64::{
+        engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD},
+        Engine,
+    };
+    if body.contains("://") || body.contains("[Interface]") {
+        return None;
     }
-
-    Ok(body.to_string())
+    let compact: String = body.split_whitespace().collect();
+    [STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD]
+        .iter()
+        .find_map(|engine| engine.decode(&compact).ok())
+        .and_then(|bytes| String::from_utf8(bytes).ok())
 }
+
+#[cfg(test)]
+mod tests;
