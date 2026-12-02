@@ -126,15 +126,35 @@ fn verify(bytes: &[u8], update: &Candidate) -> Result<(), String> {
     Ok(())
 }
 
+async fn latest_release(request: reqwest::RequestBuilder) -> Result<Option<Release>, String> {
+    let response = request
+        .header("Accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await
+        .map_err(|e| format!("Не удалось связаться с GitHub: {e}"))?;
+    match response.status() {
+        StatusCode::NOT_FOUND => return Ok(None),
+        StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => {
+            return Err("GitHub временно ограничил доступ. Повторите проверку позже.".into());
+        }
+        _ => {}
+    }
+    response
+        .error_for_status()
+        .map_err(|e| format!("Ошибка GitHub: {e}"))?
+        .json()
+        .await
+        .map(Some)
+        .map_err(|e| format!("Не удалось прочитать данные релиза: {e}"))
+}
+
 async fn download(
-    client: &Client,
+    request: reqwest::RequestBuilder,
     update: &Candidate,
     events: &Channel<Progress>,
 ) -> Result<Vec<u8>, String> {
-    // The tag was parsed as SemVer. Never execute an arbitrary URL from release metadata.
-    let url = format!("{DOWNLOAD_BASE}/{}/{ASSET_NAME}", update.tag);
-    let mut response = client
-        .get(url)
+    let mut response = request
         .timeout(Duration::from_secs(180))
         .send()
         .await
@@ -173,8 +193,11 @@ fn replace_and_launch(
 ) -> Result<(), String> {
     let backup = exe.with_extension("exe.vpn-plus.previous");
     fs::rename(exe, &backup).map_err(|e| format!("Не удалось сохранить предыдущую версию: {e}"))?;
-    let staged = staged.into_temp_path();
-    let result = fs::rename(&staged, exe).and_then(|()| launch(exe));
+    let result = staged
+        .into_temp_path()
+        .persist_noclobber(exe)
+        .map_err(|e| e.error)
+        .and_then(|()| launch(exe));
     if let Err(error) = result {
         fs::rename(&backup, exe).map_err(|restore| format!(
             "Не удалось установить обновление ({error}) и восстановить EXE ({restore}). Предыдущая версия: {}", backup.display()
@@ -236,26 +259,9 @@ pub async fn update_application(
         .connect_timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| e.to_string())?;
-    let response = client
-        .get(RELEASE_API)
-        .header("Accept", "application/vnd.github+json")
-        .timeout(Duration::from_secs(20))
-        .send()
-        .await
-        .map_err(|e| format!("Не удалось связаться с GitHub: {e}"))?;
-    match response.status() {
-        StatusCode::NOT_FOUND => return Ok(Outcome::NoRelease),
-        StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS => {
-            return Err("GitHub временно ограничил доступ. Повторите проверку позже.".into());
-        }
-        _ => {}
-    }
-    let release = response
-        .error_for_status()
-        .map_err(|e| format!("Ошибка GitHub: {e}"))?
-        .json()
-        .await
-        .map_err(|e| format!("Не удалось прочитать данные релиза: {e}"))?;
+    let Some(release) = latest_release(client.get(RELEASE_API)).await? else {
+        return Ok(Outcome::NoRelease);
+    };
     let Some(update) = candidate(release, current)? else {
         return Ok(Outcome::UpToDate);
     };
@@ -263,7 +269,9 @@ pub async fn update_application(
     if core.lock().await.is_running() {
         return Ok(Outcome::DisconnectFirst { version });
     }
-    let bytes = download(&client, &update, &on_progress).await?;
+    // The release tag was parsed as SemVer. Only download from this repository.
+    let url = format!("{DOWNLOAD_BASE}/{}/{ASSET_NAME}", update.tag);
+    let bytes = download(client.get(url), &update, &on_progress).await?;
     // The user may have connected during download. Serialize the final swap
     // with start_vpn and stop_vpn, without holding the VPN lock during I/O to GitHub.
     let manager = core.lock().await;
@@ -411,19 +419,68 @@ mod tests {
         result.unwrap();
     }
 
-    #[test]
+    async fn serve(status: &'static str, body: Vec<u8>) -> reqwest::RequestBuilder {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            socket.read(&mut [0; 4096]).await.unwrap();
+            let headers = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                body.len()
+            );
+            socket.write_all(headers.as_bytes()).await.unwrap();
+            socket.write_all(&body).await.unwrap();
+        });
+        Client::builder()
+            .no_proxy()
+            .build()
+            .unwrap()
+            .get(format!("http://{addr}/"))
+    }
+
+    #[tokio::test]
+    async fn distinguishes_no_release_from_network_and_metadata_errors() {
+        assert!(latest_release(serve("404 Not Found", vec![]).await)
+            .await
+            .unwrap()
+            .is_none());
+        assert!(latest_release(serve("429 Too Many Requests", vec![]).await)
+            .await
+            .is_err());
+        assert!(
+            latest_release(serve("200 OK", b"broken json".to_vec()).await)
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
     #[ignore = "requires a packaged client in VPN_PLUS_TEST_EXE"]
-    fn verifies_the_packaged_client_against_its_release_metadata() {
+    async fn downloads_and_verifies_a_packaged_client_from_a_test_release() {
         let bytes = fs::read(std::env::var_os("VPN_PLUS_TEST_EXE").unwrap()).unwrap();
-        let version = Version::parse(&std::env::var("VPN_PLUS_TEST_VERSION").unwrap()).unwrap();
-        let mut update = Candidate {
-            tag: format!("v{version}"),
-            version,
-            size: bytes.len(),
-            digest: format!("{:x}", Sha256::digest(&bytes)),
-        };
-        verify(&bytes, &update).unwrap();
+        let version = std::env::var("VPN_PLUS_TEST_VERSION").unwrap();
+        let metadata = serde_json::json!({
+            "tag_name": format!("v{version}"), "draft": false, "prerelease": false,
+            "assets": [{ "name": ASSET_NAME, "size": bytes.len(),
+                "digest": format!("sha256:{:x}", Sha256::digest(&bytes)) }]
+        });
+        let release = latest_release(serve("200 OK", metadata.to_string().into_bytes()).await)
+            .await
+            .unwrap()
+            .unwrap();
+        let mut update = candidate(release, &Version::parse("0.0.0-0").unwrap())
+            .unwrap()
+            .unwrap();
+        let downloaded = download(
+            serve("200 OK", bytes).await,
+            &update,
+            &Channel::new(|_| Ok(())),
+        )
+        .await
+        .unwrap();
         update.version.patch += 1;
-        assert!(verify(&bytes, &update).is_err());
+        assert!(verify(&downloaded, &update).is_err());
     }
 }
