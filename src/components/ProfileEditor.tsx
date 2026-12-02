@@ -1,21 +1,31 @@
 import React, { useState } from "react";
 import { Import, Save } from "lucide-react";
 
+export type ImportMode = "profile" | "subscription";
+const tabs = [
+  { id: "profile", label: "Профиль" },
+  { id: "subscription", label: "Подписка" },
+  { id: "manual", label: "Вручную" },
+] as const;
+
 interface ProfileEditorProps {
   onSave: (profile: any) => void;
-  onImportString: (input: string) => Promise<any>;
+  onImport: (mode: ImportMode, input: string) => Promise<void>;
+  importing: boolean;
   onCancel: () => void;
 }
 
 export const ProfileEditor: React.FC<ProfileEditorProps> = ({
   onSave,
-  onImportString,
+  onImport,
+  importing,
   onCancel,
 }) => {
-  const [tab, setTab] = useState<"import" | "manual">("import");
+  const [tab, setTab] = useState<ImportMode | "manual">("profile");
   
   // Import tab state
-  const [importText, setImportText] = useState("");
+  const [profileText, setProfileText] = useState("");
+  const [subscriptionUrl, setSubscriptionUrl] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
 
   // Manual tab state
@@ -57,18 +67,15 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
 
   const handleImportSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (tab === "manual" || importing) return;
     setImportError(null);
-    if (!importText.trim()) {
-      setImportError("Вставьте ссылку подписки или конфигурацию прокси.");
-      return;
-    }
-
+    const input = (tab === "profile" ? profileText : subscriptionUrl).trim();
+    if (!input) return;
     try {
-      await onImportString(importText);
-      setImportText("");
+      await onImport(tab, input);
       onCancel();
-    } catch (err: any) {
-      setImportError(err.toString());
+    } catch (err) {
+      setImportError(String(err));
     }
   };
 
@@ -138,38 +145,48 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
 
       {/* Selector tabs */}
       <div style={{ display: "flex", gap: "8px", marginBottom: "16px" }}>
-        <button
-          type="button"
-          className={`btn ${tab === "import" ? "btn-primary" : "btn-secondary"}`}
-          onClick={() => setTab("import")}
-          style={{ padding: "6px 12px", fontSize: "12px" }}
-        >
-          Импорт ссылки
-        </button>
-        <button
-          type="button"
-          className={`btn ${tab === "manual" ? "btn-primary" : "btn-secondary"}`}
-          onClick={() => setTab("manual")}
-          style={{ padding: "6px 12px", fontSize: "12px" }}
-        >
-          Вручную
-        </button>
+        {tabs.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            className={`btn ${tab === id ? "btn-primary" : "btn-secondary"}`}
+            aria-pressed={tab === id}
+            disabled={importing}
+            onClick={() => { setTab(id); setImportError(null); }}
+            style={{ padding: "6px 12px", fontSize: "12px" }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {tab === "import" ? (
-        <form onSubmit={handleImportSubmit} className="form-section">
-          <div>
-            <label className="form-label">Ссылка подписки или URI подключения</label>
-            <textarea
-              className="textarea-field"
-              placeholder="Вставьте ссылку https://... (для подписки) или vless://... / hysteria2://... / AmneziaWG [Interface] конфигурацию..."
-              value={importText}
-              onChange={(e) => setImportText(e.target.value)}
-            />
-          </div>
+      {tab !== "manual" ? (
+        <form onSubmit={handleImportSubmit} className="form-section" aria-busy={importing}>
+          {tab === "profile" ? (
+            <div>
+              <label className="form-label" htmlFor="profile-text">Ссылка профиля или конфигурация AmneziaWG</label>
+              <textarea
+                id="profile-text" className="textarea-field"
+                placeholder={"http://proxy.example:8080\nsocks5://user:password@[2001:db8::1]:1080\nТакже поддерживаются VLESS и Hysteria 2."}
+                value={profileText} onChange={(e) => setProfileText(e.target.value)}
+                spellCheck={false} autoCapitalize="none" autoComplete="off" disabled={importing} required
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="form-label" htmlFor="subscription-url">Адрес подписки (HTTP или HTTPS)</label>
+              <input
+                id="subscription-url" className="text-field" type="url"
+                placeholder="https://provider.example/subscription"
+                value={subscriptionUrl} onChange={(e) => setSubscriptionUrl(e.target.value)}
+                spellCheck={false} autoCapitalize="none" autoComplete="off" disabled={importing} required
+              />
+            </div>
+          )}
 
           {importError && (
             <div
+              role="alert"
               style={{
                 color: "#ff5252",
                 fontSize: "12px",
@@ -184,11 +201,13 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
           )}
 
           <div className="form-buttons">
-            <button type="submit" className="btn btn-primary">
+            <button type="submit" className="btn btn-primary" disabled={importing || !(tab === "profile" ? profileText : subscriptionUrl).trim()}>
               <Import size={14} style={{ marginRight: "4px" }} />
-              Импортировать
+              {tab === "profile"
+                ? (importing ? "Импортируем…" : "Импортировать профиль")
+                : (importing ? "Загружаем…" : "Загрузить подписку")}
             </button>
-            <button type="button" className="btn btn-secondary" onClick={onCancel}>
+            <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={importing}>
               Отмена
             </button>
           </div>

@@ -63,7 +63,7 @@ export function useAppUpdate() {
     if (!isTauri() || started.current) return;
     started.current = true;
     void getVersion().then(setVersion).catch(() => {});
-    if (import.meta.env.PROD) void run();
+    void run();
   }, [run]);
 
   const busy = state.phase === "checking" || state.phase === "downloading" || state.phase === "installing";

@@ -7,7 +7,7 @@ import { useAppUpdate } from "./useAppUpdate";
 
 import { Dashboard } from "./components/Dashboard";
 import { ProfileList } from "./components/ProfileList";
-import { ProfileEditor } from "./components/ProfileEditor";
+import { ProfileEditor, type ImportMode } from "./components/ProfileEditor";
 import { Settings } from "./components/Settings";
 import { LogView } from "./components/LogView";
 
@@ -47,6 +47,14 @@ function App() {
   const appUpdate = useAppUpdate();
   const [activeView, setActiveView] = useState<"servers" | "add" | "settings" | "logs">("servers");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [subscriptionUrl, setSubscriptionUrl] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem("sub_url");
+    } catch {
+      return null;
+    }
+  });
   
   // Dependency download state
   const [downloading, setDownloading] = useState(true);
@@ -171,42 +179,34 @@ function App() {
   const handleSaveProfile = (profile: any) => {
     invoke("add_profile", { profile })
       .then(() => {
-        addLog(`Профиль сохранен: ${profile.name}`, "system");
+        addLog("Профиль сохранён.", "system");
         refreshConfig();
       })
-      .catch((e) => addLog(`Не удалось сохранить профиль: ${e}`, "error"));
+      .catch(() => addLog("Не удалось сохранить профиль.", "error"));
   };
 
-  const handleImportString = async (inputStr: string) => {
-    const trimmed = inputStr.trim();
+  const handleImport = async (mode: ImportMode, input: string) => {
+    setImporting(true);
     try {
-      if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-        addLog(`Загрузка подписки по адресу: ${trimmed}...`, "system");
-        // Save subscription URL for refresh reload buttons
-        localStorage.setItem("sub_url", trimmed);
-        
-        const importedList: Profile[] = await invoke("import_subscription", { url: trimmed });
-        addLog(`Успешно импортировано ${importedList.length} серверов из подписки.`, "system");
-        refreshConfig();
-        return importedList.length > 0 ? importedList[0] : null;
+      if (mode === "profile") {
+        await invoke("import_profile_string", { inputStr: input });
+        addLog("Профиль импортирован.", "system");
       } else {
-        const imported: Profile = await invoke("import_profile_string", { input_str: trimmed });
-        addLog(`Импортирован профиль: ${imported.name} (${imported.config.protocol.toUpperCase()})`, "system");
-        refreshConfig();
-        return imported;
+        const profiles = await invoke<Profile[]>("import_subscription", { url: input });
+        setSubscriptionUrl(input);
+        try {
+          localStorage.setItem("sub_url", input);
+        } catch {
+          addLog("Ссылка для обновления доступна до закрытия приложения.", "system");
+        }
+        addLog(`Импортировано профилей из подписки: ${profiles.length}.`, "system");
       }
-    } catch (e: any) {
-      addLog(`Ошибка импорта: ${e}`, "error");
+      refreshConfig();
+    } catch (e) {
+      addLog(mode === "profile" ? "Не удалось импортировать профиль." : "Не удалось загрузить подписку.", "error");
       throw e;
-    }
-  };
-
-  const handleSyncSubscription = () => {
-    const url = localStorage.getItem("sub_url");
-    if (url) {
-      handleImportString(url).catch((e) => alert(`Ошибка обновления подписки: ${e}`));
-    } else {
-      alert("Ссылка подписки не найдена. Пожалуйста, импортируйте подписку заново.");
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -388,14 +388,18 @@ function App() {
             activeProfileId={config.active_profile_id}
             onSelectProfile={handleSelectProfile}
             onDeleteProfile={handleDeleteProfile}
-            onSyncSubscription={handleSyncSubscription}
+            onSyncSubscription={subscriptionUrl ? () => {
+              handleImport("subscription", subscriptionUrl).catch((e) => alert(String(e)));
+            } : undefined}
+            importing={importing}
           />
         )}
 
         {activeView === "add" && (
           <ProfileEditor
             onSave={handleSaveProfile}
-            onImportString={handleImportString}
+            onImport={handleImport}
+            importing={importing}
             onCancel={() => setActiveView("servers")}
           />
         )}

@@ -52,15 +52,7 @@ fn import_profile_string(input_str: String) -> Result<Profile, String> {
 async fn import_subscription(url: String) -> Result<Vec<Profile>, String> {
     let imported = profile_manager::fetch_and_parse_subscription(&url).await?;
     let mut config = profile_manager::load_config();
-    
-    // Deduplicate: remove existing profiles with matching server:port endpoints
-    for p_new in &imported {
-        config.profiles.retain(|p_old| {
-            !(p_old.server == p_new.server && p_old.port == p_new.port)
-        });
-        config.profiles.push(p_new.clone());
-    }
-    
+    let imported = config.merge_subscription(imported);
     profile_manager::save_config(&config)?;
     Ok(imported)
 }
@@ -140,9 +132,9 @@ async fn ping_server(host: String, port: u16) -> Result<u64, String> {
     use tokio::time::timeout;
 
     let start = Instant::now();
-    let addr = format!("{}:{}", host, port);
-    
-    let connect_future = TcpStream::connect(&addr);
+    // Imported IPv6 addresses are stored without URI brackets.
+    let host = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')).unwrap_or(&host);
+    let connect_future = TcpStream::connect((host, port));
     match timeout(Duration::from_secs(3), connect_future).await {
         Ok(Ok(_)) => {
             let duration = start.elapsed().as_millis() as u64;
