@@ -1,7 +1,9 @@
 import React, { useState } from "react";
+import type { useAppUpdate } from "../useAppUpdate";
 import { ShieldCheck, ShieldAlert, Cpu, Save, RefreshCw } from "lucide-react";
 
 interface SettingsProps {
+  appUpdate: ReturnType<typeof useAppUpdate>;
   currentMode: string;
   currentDns: string;
   isAdmin: boolean;
@@ -11,6 +13,7 @@ interface SettingsProps {
 }
 
 export const Settings: React.FC<SettingsProps> = ({
+  appUpdate,
   currentMode,
   currentDns,
   isAdmin,
@@ -43,6 +46,17 @@ export const Settings: React.FC<SettingsProps> = ({
       <div className="view-header">
         <h2 className="view-title">Настройки</h2>
       </div>
+
+      <section className="settings-list app-update-settings">
+        <div className="setting-item">
+          <div className="setting-label">Обновление VPN Plus{appUpdate.version && ` · v${appUpdate.version}`}</div>
+          <div className="setting-desc" role="status">{appUpdate.message}</div>
+          <button type="button" className="btn btn-secondary" disabled={appUpdate.busy} onClick={appUpdate.run}>
+            <RefreshCw size={14} className={appUpdate.busy ? "spin-dial" : ""} />
+            Проверить и обновить
+          </button>
+        </div>
+      </section>
 
       <form onSubmit={handleSubmit} className="settings-list" style={{ marginBottom: "24px" }}>
         {/* VPN Mode */}

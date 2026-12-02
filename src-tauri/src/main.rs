@@ -1,6 +1,7 @@
 // Prevents additional console window on Windows in release
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_update;
 mod sys_utils;
 mod profile_manager;
 mod config_builder;
@@ -113,11 +114,14 @@ async fn start_vpn(
 
 #[tauri::command]
 async fn stop_vpn(
+    app_handle: AppHandle,
     state: State<'_, Arc<Mutex<VpnCoreManager>>>,
 ) -> Result<(), String> {
     let state_inner = state.inner().clone();
     let mut mgr = state_inner.lock().await;
-    mgr.stop().await
+    mgr.stop().await?;
+    let _ = app_handle.emit("vpn-status", mgr.get_status());
+    Ok(())
 }
 
 #[tauri::command]
@@ -155,8 +159,10 @@ fn main() {
 
     tauri::Builder::default()
         .manage(core_manager)
+        .manage(app_update::AppUpdater::default())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            app_update::update_application,
             get_admin_status,
             download_deps,
             get_config,

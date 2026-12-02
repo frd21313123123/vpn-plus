@@ -1,0 +1,55 @@
+name: VPN Plus for Windows
+
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build the portable client
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            ./scripts/build-windows.ps1 -Version ($env:GITHUB_REF_NAME.Substring(1))
+          } else {
+            ./scripts/build-windows.ps1
+          }
+      - name: Test release selection, validation and Windows replacement
+        shell: pwsh
+        run: |
+          $env:VPN_PLUS_TEST_EXE = (Get-Item vpn-plus.exe).FullName
+          $env:VPN_PLUS_TEST_VERSION = (Get-Item vpn-plus.exe).VersionInfo.ProductVersion
+          cargo test --release --locked --target x86_64-pc-windows-msvc --manifest-path src-tauri/Cargo.toml --bin tauri-app -- --include-ignored
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vpn-plus-windows-x64
+          path: vpn-plus.exe
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vpn-plus-windows-x64
+      - name: Publish the tested binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release create "$RELEASE_TAG" vpn-plus.exe --verify-tag --title "VPN Plus $RELEASE_TAG" --generate-notes
