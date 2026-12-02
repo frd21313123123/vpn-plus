@@ -407,6 +407,7 @@ function App() {
         {activeView === "settings" && (
           <Settings
             appUpdate={appUpdate}
+            vpnActive={vpnStatus.status !== "disconnected"}
             currentMode={config.mode}
             currentDns={config.dns_server}
             isAdmin={isAdmin}

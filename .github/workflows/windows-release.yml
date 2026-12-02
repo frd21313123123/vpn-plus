@@ -28,9 +28,9 @@ jobs:
         shell: pwsh
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            ./scripts/build-windows.ps1 -Version ($env:GITHUB_REF_NAME.Substring(1))
+            ./build.bat ($env:GITHUB_REF_NAME.Substring(1))
           } else {
-            ./scripts/build-windows.ps1
+            ./build.bat
           }
       - name: Test release selection, validation and Windows replacement
         shell: pwsh

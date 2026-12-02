@@ -7,12 +7,13 @@ test("startup and the settings button share a single retryable application updat
       isTauri: true,
       __TAURI_INTERNALS__: {
         transformCallback: () => 1,
-        invoke: async (cmd: string, args: { onProgress?: { onmessage: (event: unknown) => void } }) => {
+        invoke: async (cmd: string, args: { allowDisconnect?: boolean; onProgress?: { onmessage: (event: unknown) => void } }) => {
           if (cmd === "plugin:app|version") return "0.2.0";
           if (cmd === "get_config") return { profiles: [], active_profile_id: null, mode: "system_proxy", dns_server: "1.1.1.1" };
           if (cmd === "get_vpn_status") return { status: "disconnected" };
           if (cmd !== "update_application") return null;
           calls++;
+          if (args.allowDisconnect !== (calls === 4)) throw new Error("Unexpected VPN disconnect permission");
           if (calls === 1) return { status: "no_release" };
           if (calls === 2) throw new Error("Сеть недоступна");
           if (calls === 3) {
@@ -39,7 +40,7 @@ test("startup and the settings button share a single retryable application updat
   await expect(status).toContainText("45%");
   await expect(check).toBeDisabled();
   await page.evaluate(() => (window as Window & { finishUpdate: () => void }).finishUpdate());
-  await expect(status).toContainText("Отключите VPN");
-  await check.click();
+  await expect(status).toContainText("VPN подключён");
+  await page.getByRole("button", { name: "Обновить с отключением VPN" }).click();
   await expect(status).toContainText("актуальная версия");
 });

@@ -240,6 +240,7 @@ pub async fn update_application(
     updater: State<'_, AppUpdater>,
     core: State<'_, Arc<Mutex<VpnCoreManager>>>,
     on_progress: Channel<Progress>,
+    allow_disconnect: bool,
 ) -> Result<Outcome, String> {
     if !cfg!(all(
         target_os = "windows",
@@ -266,7 +267,7 @@ pub async fn update_application(
         return Ok(Outcome::UpToDate);
     };
     let version = update.version.to_string();
-    if core.lock().await.is_running() {
+    if !allow_disconnect && core.lock().await.is_running() {
         return Ok(Outcome::DisconnectFirst { version });
     }
     // The release tag was parsed as SemVer. Only download from this repository.
@@ -274,8 +275,8 @@ pub async fn update_application(
     let bytes = download(client.get(url), &update, &on_progress).await?;
     // The user may have connected during download. Serialize the final swap
     // with start_vpn and stop_vpn, without holding the VPN lock during I/O to GitHub.
-    let manager = core.lock().await;
-    if manager.is_running() {
+    let mut manager = core.lock().await;
+    if manager.is_running() && !allow_disconnect {
         return Ok(Outcome::DisconnectFirst { version });
     }
     let _ = on_progress.send(Progress::Installing {
@@ -286,6 +287,10 @@ pub async fn update_application(
     tauri::async_runtime::spawn_blocking(move || install(&exe, &bytes, &current))
         .await
         .map_err(|e| e.to_string())??;
+    // Keep an active tunnel until the verified replacement actually starts.
+    if manager.is_running() {
+        let _ = manager.stop().await;
+    }
     app.exit(0);
     Ok(Outcome::Restarting { version })
 }

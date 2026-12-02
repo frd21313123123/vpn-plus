@@ -4,6 +4,7 @@ import { ShieldCheck, ShieldAlert, Cpu, Save, RefreshCw } from "lucide-react";
 
 interface SettingsProps {
   appUpdate: ReturnType<typeof useAppUpdate>;
+  vpnActive: boolean;
   currentMode: string;
   currentDns: string;
   isAdmin: boolean;
@@ -14,6 +15,7 @@ interface SettingsProps {
 
 export const Settings: React.FC<SettingsProps> = ({
   appUpdate,
+  vpnActive,
   currentMode,
   currentDns,
   isAdmin,
@@ -25,6 +27,8 @@ export const Settings: React.FC<SettingsProps> = ({
   const [dns, setDns] = useState(currentDns);
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
+
+  const updateWithDisconnect = vpnActive || appUpdate.phase === "deferred";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,9 +55,9 @@ export const Settings: React.FC<SettingsProps> = ({
         <div className="setting-item">
           <div className="setting-label">Обновление VPN Plus{appUpdate.version && ` · v${appUpdate.version}`}</div>
           <div className="setting-desc" role="status">{appUpdate.message}</div>
-          <button type="button" className="btn btn-secondary" disabled={appUpdate.busy} onClick={appUpdate.run}>
+          <button type="button" className="btn btn-secondary" disabled={appUpdate.busy} onClick={() => appUpdate.run(updateWithDisconnect)}>
             <RefreshCw size={14} className={appUpdate.busy ? "spin-dial" : ""} />
-            Проверить и обновить
+            {updateWithDisconnect ? "Обновить с отключением VPN" : "Проверить и обновить"}
           </button>
         </div>
       </section>

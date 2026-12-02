@@ -24,7 +24,7 @@ export function useAppUpdate() {
   const inFlight = useRef(false);
   const started = useRef(false);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (allowDisconnect = false) => {
     if (inFlight.current) return;
     inFlight.current = true;
     setState({ phase: "checking", message: "Проверяем релизы на GitHub…" });
@@ -37,7 +37,7 @@ export function useAppUpdate() {
           setState({ phase: "installing", message: `Устанавливаем VPN Plus ${event.version}…` });
         }
       };
-      const result = await invoke<UpdateOutcome>("update_application", { onProgress: progress });
+      const result = await invoke<UpdateOutcome>("update_application", { onProgress: progress, allowDisconnect });
       switch (result.status) {
         case "no_release":
           setState({ phase: "done", message: "На GitHub пока нет опубликованных стабильных релизов." });
@@ -46,7 +46,7 @@ export function useAppUpdate() {
           setState({ phase: "done", message: "У вас установлена актуальная версия VPN Plus." });
           break;
         case "disconnect_first":
-          setState({ phase: "deferred", message: `Доступна версия ${result.version}. Отключите VPN и нажмите «Проверить и обновить».` });
+          setState({ phase: "deferred", message: `Доступна версия ${result.version}. VPN подключён. Можно установить обновление с отключением или вернуться к нему позже.` });
           break;
         case "restarting":
           setState({ phase: "installing", message: `Перезапускаем VPN Plus ${result.version}…` });
