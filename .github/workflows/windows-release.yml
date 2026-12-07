@@ -49,6 +49,7 @@ jobs:
           name: vpn-plus-windows-x64
           path: vpn-plus.exe
           if-no-files-found: error
+          retention-days: ${{ github.event_name == 'pull_request' && 3 || 1 }}
 
   publish:
     needs: build
